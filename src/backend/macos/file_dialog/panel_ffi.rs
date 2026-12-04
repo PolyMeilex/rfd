@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use block2::Block;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol};
-use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
+use objc2::{
+    available, define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly,
+};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSModalResponse, NSOpenPanel, NSPopUpButton, NSSavePanel,
     NSTextField, NSView, NSWindow, NSWindowLevel,
@@ -121,6 +123,24 @@ fn utypes_for_filter(filter: &Filter) -> Retained<NSArray<UTType>> {
     NSArray::from_retained_slice(&types)
 }
 
+fn set_allowed_types(panel: &NSSavePanel, filter: &Filter) {
+    // `UTType` and `allowedContentTypes` are macOS 11+. On 10.15 (with
+    // UniformTypeIdentifiers weak-linked) `UTType` doesn't exist.
+    if available!(macos = 11.0) {
+        unsafe { panel.setAllowedContentTypes(&utypes_for_filter(filter)) };
+    } else {
+        let exts: Vec<_> = filter
+            .extensions
+            .iter()
+            .map(|ext| NSString::from_str(ext))
+            .collect();
+        unsafe {
+            #[allow(deprecated)]
+            panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&exts)));
+        }
+    }
+}
+
 trait PanelExt {
     fn panel(&self) -> &NSSavePanel;
 
@@ -184,7 +204,7 @@ impl PanelExt for Retained<NSOpenPanel> {
 }
 
 struct FormatOption {
-    types: Retained<NSArray<UTType>>,
+    filter: Filter,
 }
 
 struct SavePanelHandlerIvars {
@@ -209,7 +229,7 @@ define_class!(
             }
 
             if let Some(option) = self.ivars().options.get(idx as usize) {
-                unsafe { self.ivars().panel.setAllowedContentTypes(&option.types) };
+                set_allowed_types(&self.ivars().panel, &option.filter);
             }
         }
     }
@@ -329,7 +349,7 @@ impl Panel {
         let save_panel_handler = match opt.filters.as_slice() {
             [] => None,
             [single] => {
-                unsafe { panel.setAllowedContentTypes(&utypes_for_filter(single)) };
+                set_allowed_types(&panel, single);
                 None
             }
             multiple => {
@@ -339,7 +359,7 @@ impl Panel {
                 let options = multiple
                     .iter()
                     .map(|filter| FormatOption {
-                        types: utypes_for_filter(filter),
+                        filter: filter.clone(),
                     })
                     .collect();
 
@@ -350,8 +370,8 @@ impl Panel {
                     popup.setAction(Some(sel!(formatChanged:)));
                 }
 
+                set_allowed_types(&panel, &multiple[0]);
                 unsafe {
-                    panel.setAllowedContentTypes(&utypes_for_filter(&multiple[0]));
                     popup.selectItemAtIndex(0);
                     panel.setAccessoryView(Some(&view));
                 }
