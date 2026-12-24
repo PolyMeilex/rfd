@@ -112,8 +112,7 @@ fn register_response_listener(conn: &mut Connection, handle_path: &CStr) {
 #[derive(Debug)]
 enum ResponseCode {
     Success = 0,
-    // Cancelled = 1,
-    // Other = 2,
+    Canceled = 1,
 }
 
 fn wait_for_response(conn: &mut Connection, handle_path: &CStr) -> Option<Response> {
@@ -155,8 +154,12 @@ fn parse_response(msg: &Message) -> Option<Response> {
         log::error!("Response code missing");
         return None;
     };
-    if response_code != ResponseCode::Success as u32 {
+    if response_code == ResponseCode::Canceled as u32 {
         return Some(Response::Canceled);
+    }
+    if response_code != ResponseCode::Success as u32 {
+        log::warn!("File chooser portal failed with response code {response_code}");
+        return None;
     }
 
     if !iter.next() {
