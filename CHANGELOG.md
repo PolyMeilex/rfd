@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Log the macOS async dialog's fallback to the sync dialog with `log::warn!` instead of printing it to stderr, which drew over terminal apps' screens.
 - Fix the zenity fallback returning `None` for a file name that isn't valid UTF-8. zenity's output is now kept as bytes.
 - Return `None` instead of `Some(vec![])` when `pick_files` or `pick_folders` is cancelled in the zenity fallback, as the XDG portal backend does since #323.
 - Fix filter names that contain `|` in the zenity fallback, which zenity cut off at the `|`, reading the rest as file patterns. `|` in a filter name is now shown as `/`.

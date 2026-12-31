@@ -1,5 +1,6 @@
 use block2::Block;
 use dispatch2::run_on_main;
+use log::warn;
 use objc2::rc::Retained;
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::{NSApplication, NSModalResponse, NSWindow};
@@ -102,7 +103,7 @@ impl<R: 'static + Default, D: AsModal + 'static> ModalFuture<R, D> {
                 inner.begin_modal(&window.0, &completion);
             });
         } else {
-            eprintln!("\n Hi! It looks like you are running async dialog in unsupported environment, I will fallback to sync dialog for you. \n");
+            warn!("Hi! It looks like you are running async dialog in unsupported environment, I will fallback to sync dialog for you.");
 
             if let Some(mtm) = MainThreadMarker::new() {
                 let modal = build_modal(mtm);
