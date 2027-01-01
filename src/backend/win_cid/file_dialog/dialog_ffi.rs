@@ -1,4 +1,4 @@
-use super::super::utils::str_to_vec_u16;
+use super::super::utils::{shell_parsing_name, str_to_vec_u16};
 pub(crate) use super::com::Result;
 use super::com::{
     wrap_err, IFileDialog, IFileDialogV, IFileOpenDialog, IShellItem, COMDLG_FILTERSPEC,
@@ -241,10 +241,7 @@ impl IDialog {
             return Ok(());
         };
 
-        // Strip Win32 namespace prefix from the path
-        let path = path.strip_prefix(r"\\?\").unwrap_or(path);
-
-        let wide_path = str_to_vec_u16(path);
+        let wide_path = str_to_vec_u16(&shell_parsing_name(path));
 
         unsafe {
             let mut item = std::mem::MaybeUninit::uninit();
