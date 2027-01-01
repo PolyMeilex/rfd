@@ -8,8 +8,8 @@ use windows_sys::Win32::{
 
 #[cfg(not(feature = "common-controls-v6"))]
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_OKCANCEL, MB_YESNO,
-    MB_YESNOCANCEL, MESSAGEBOX_STYLE,
+    MessageBoxW, MB_DEFBUTTON1, MB_DEFBUTTON2, MB_DEFBUTTON3, MB_ICONERROR, MB_ICONINFORMATION,
+    MB_ICONWARNING, MB_OK, MB_OKCANCEL, MB_YESNO, MB_YESNOCANCEL, MESSAGEBOX_STYLE,
 };
 
 use raw_window_handle::RawWindowHandle;
@@ -22,6 +22,32 @@ pub struct WinMessageDialog {
     flags: MESSAGEBOX_STYLE,
     #[cfg(feature = "common-controls-v6")]
     opt: MessageDialog,
+}
+
+#[cfg(not(feature = "common-controls-v6"))]
+fn default_button_flag(opt: &MessageDialog) -> MESSAGEBOX_STYLE {
+    use MessageDialogResult::{Cancel, Custom, No, Ok, Yes};
+
+    let buttons = match opt.buttons.clone() {
+        MessageButtons::Ok => vec![Ok],
+        MessageButtons::OkCancel => vec![Ok, Cancel],
+        MessageButtons::YesNo => vec![Yes, No],
+        MessageButtons::YesNoCancel => vec![Yes, No, Cancel],
+        MessageButtons::OkCustom(ok) => vec![Custom(ok)],
+        MessageButtons::OkCancelCustom(ok, cancel) => vec![Custom(ok), Custom(cancel)],
+        MessageButtons::YesNoCancelCustom(yes, no, cancel) => {
+            vec![Custom(yes), Custom(no), Custom(cancel)]
+        }
+    };
+
+    match buttons
+        .iter()
+        .position(|button| Some(button) == opt.default_button.as_ref())
+    {
+        Some(1) => MB_DEFBUTTON2,
+        Some(2) => MB_DEFBUTTON3,
+        _ => MB_DEFBUTTON1,
+    }
 }
 
 // Oh god, I don't like sending RawWindowHandle between threads but here we go anyways...
@@ -61,7 +87,7 @@ impl WinMessageDialog {
             text,
             caption,
             #[cfg(not(feature = "common-controls-v6"))]
-            flags: level | buttons,
+            flags: level | buttons | default_button_flag(&opt),
             #[cfg(feature = "common-controls-v6")]
             opt,
         }
@@ -123,6 +149,22 @@ impl WinMessageDialog {
             ),
         };
 
+        // The first button is the default if this is 0 or if the dialog has no button with this ID.
+        let default_button = match &self.opt.default_button {
+            Some(MessageDialogResult::Ok) => IDOK,
+            Some(MessageDialogResult::Cancel) => IDCANCEL,
+            Some(MessageDialogResult::Yes) => IDYES,
+            Some(MessageDialogResult::No) => IDNO,
+            Some(MessageDialogResult::Custom(text)) => {
+                let text = str_to_vec_u16(text);
+                custom_buttons
+                    .iter()
+                    .find(|(_, button_text)| *button_text == text)
+                    .map_or(0, |(id, _)| *id)
+            }
+            None => 0,
+        };
+
         let p_buttons = custom_buttons
             .iter()
             .map(|(id, text)| TASKDIALOG_BUTTON {
@@ -152,7 +194,7 @@ impl WinMessageDialog {
             hInstance: std::ptr::null_mut(),
             pfCallback: None,
             lpCallbackData: 0,
-            nDefaultButton: 0,
+            nDefaultButton: default_button,
             nDefaultRadioButton: 0,
             pszCollapsedControlText: std::ptr::null(),
             pszExpandedControlText: std::ptr::null(),

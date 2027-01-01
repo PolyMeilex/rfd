@@ -17,6 +17,8 @@ pub struct MessageDialog {
     pub(crate) description: String,
     pub(crate) level: MessageLevel,
     pub(crate) buttons: MessageButtons,
+    #[allow(dead_code)]
+    pub(crate) default_button: Option<MessageDialogResult>,
     pub(crate) parent: Option<RawWindowHandle>,
     pub(crate) parent_display: Option<RawDisplayHandle>,
 }
@@ -61,6 +63,19 @@ impl MessageDialog {
     /// - `YesNoCancel` dialog, will display 3 buttons: yes, no, and cancel.
     pub fn set_buttons(mut self, btn: MessageButtons) -> Self {
         self.buttons = btn;
+        self
+    }
+
+    /// Set the button that Enter presses when the dialog opens (optional).
+    ///
+    /// Pass the result that the button returns, for example `MessageDialogResult::Cancel`, or
+    /// `MessageDialogResult::Custom` with the text of a custom button. The first button is the
+    /// default if this is not set or if the dialog has no such button.
+    ///
+    /// Supported platforms:
+    ///  * Windows
+    pub fn set_default_button(mut self, button: MessageDialogResult) -> Self {
+        self.default_button = Some(button);
         self
     }
 
@@ -128,6 +143,19 @@ impl AsyncMessageDialog {
     /// - `YesNoCancel` dialog, will display 3 buttons: yes, no, and cancel.
     pub fn set_buttons(mut self, btn: MessageButtons) -> Self {
         self.0 = self.0.set_buttons(btn);
+        self
+    }
+
+    /// Set the button that Enter presses when the dialog opens (optional).
+    ///
+    /// Pass the result that the button returns, for example `MessageDialogResult::Cancel`, or
+    /// `MessageDialogResult::Custom` with the text of a custom button. The first button is the
+    /// default if this is not set or if the dialog has no such button.
+    ///
+    /// Supported platforms:
+    ///  * Windows
+    pub fn set_default_button(mut self, button: MessageDialogResult) -> Self {
+        self.0 = self.0.set_default_button(button);
         self
     }
 
