@@ -7,6 +7,7 @@
 - Return `None` instead of `Some(vec![])` when `pick_files` or `pick_folders` is cancelled in the zenity fallback, as the XDG portal backend does since #323.
 - Fix filter names that contain `|` in the zenity fallback, which zenity cut off at the `|`, reading the rest as file patterns. `|` in a filter name is now shown as `/`.
 - Open the directory set with `set_directory` in the zenity fallback's open and folder dialogs, which could start on Recent with GTK's default file chooser settings. The directory is now passed with `--filename` rather than as zenity's working directory, and a directory that doesn't exist no longer stops the dialog from opening.
+- Add `MessageDialog::set_default_button` and `AsyncMessageDialog::set_default_button` to choose the button that Enter presses. Supported on Windows.
 
 ## 0.18.0
 
